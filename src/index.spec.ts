@@ -10,9 +10,18 @@ import { createAngularConfig, createJsConfig, createTsConfig } from './index';
 
 describe('@snap-tech/eslint-config', () => {
   let tmpDir = '';
+  let badTsFile = '';
+  let cleanTsFile = '';
+  let angularTsFile = '';
+  let angularHtmlFile = '';
 
   beforeAll(() => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'snap-tech-eslint-'));
+    badTsFile = path.join(tmpDir, 'bad.ts');
+    cleanTsFile = path.join(tmpDir, 'clean.ts');
+    angularTsFile = path.join(tmpDir, 'bad-box.component.ts');
+    angularHtmlFile = path.join(tmpDir, 'bad-box.component.html');
+
     fs.writeFileSync(
       path.join(tmpDir, 'tsconfig.json'),
       JSON.stringify({
@@ -25,6 +34,35 @@ describe('@snap-tech/eslint-config', () => {
         include: ['**/*.ts'],
       })
     );
+
+    fs.writeFileSync(
+      badTsFile,
+      `import { unused } from 'node:path';
+function bad(x: number) {
+  if (x > 0) return 1;
+  return "zero";
+}
+`
+    );
+
+    fs.writeFileSync(cleanTsFile, 'export const add = (a: number, b: number): number => a + b;\n');
+
+    fs.writeFileSync(
+      angularTsFile,
+      `declare const Component: (meta: { selector: string; template: string }) => ClassDecorator;
+
+@Component({ selector: 'bad-box', template: '' })
+export class BadBoxComponent {}
+`
+    );
+
+    fs.writeFileSync(
+      angularHtmlFile,
+      `@if (show) {
+  <div style="color: red" ([ngModel])="value"></div>
+}
+`
+    );
   });
 
   afterAll(() => {
@@ -34,17 +72,6 @@ describe('@snap-tech/eslint-config', () => {
   });
 
   it('createTsConfig flags strict TS, stylistic, and @snap-tech rules', async () => {
-    const filePath = path.join(tmpDir, 'bad.ts');
-    fs.writeFileSync(
-      filePath,
-      `import { unused } from 'node:path';
-function bad(x: number) {
-  if (x > 0) return 1;
-  return "zero";
-}
-`
-    );
-
     const eslint = new ESLint({
       cwd: tmpDir,
       overrideConfigFile: true,
@@ -54,7 +81,7 @@ function bad(x: number) {
       }),
     });
 
-    const [result] = await eslint.lintFiles([filePath]);
+    const [result] = await eslint.lintFiles([badTsFile]);
     const ruleIds = result.messages.map((message) => message.ruleId);
 
     expect(ruleIds).toContain('unused-imports/no-unused-imports');
@@ -64,9 +91,6 @@ function bad(x: number) {
   });
 
   it('createTsConfig passes clean TypeScript code without errors', async () => {
-    const filePath = path.join(tmpDir, 'clean.ts');
-    fs.writeFileSync(filePath, 'export const add = (a: number, b: number): number => a + b;\n');
-
     const eslint = new ESLint({
       cwd: tmpDir,
       overrideConfigFile: true,
@@ -76,32 +100,14 @@ function bad(x: number) {
       }),
     });
 
-    const [result] = await eslint.lintFiles([filePath]);
+    const [result] = await eslint.lintFiles([cleanTsFile]);
 
+    expect(result.messages).toEqual([]);
     expect(result.errorCount).toBe(0);
     expect(result.warningCount).toBe(0);
   });
 
   it('createAngularConfig enforces selectors and template rules', async () => {
-    const tsFile = path.join(tmpDir, 'bad-box.component.ts');
-    const htmlFile = path.join(tmpDir, 'bad-box.component.html');
-
-    fs.writeFileSync(
-      tsFile,
-      `declare const Component: (meta: { selector: string; template: string }) => ClassDecorator;
-
-@Component({ selector: 'bad-box', template: '' })
-export class BadBoxComponent {}
-`
-    );
-    fs.writeFileSync(
-      htmlFile,
-      `@if (show) {
-  <div style="color: red" ([ngModel])="value"></div>
-}
-`
-    );
-
     const eslint = new ESLint({
       cwd: tmpDir,
       overrideConfigFile: true,
@@ -113,7 +119,7 @@ export class BadBoxComponent {}
       }),
     });
 
-    const [tsResult, htmlResult] = await eslint.lintFiles([tsFile, htmlFile]);
+    const [tsResult, htmlResult] = await eslint.lintFiles([angularTsFile, angularHtmlFile]);
     const tsRules = tsResult.messages.map((message) => message.ruleId);
     const htmlRules = htmlResult.messages.map((message) => message.ruleId);
 
