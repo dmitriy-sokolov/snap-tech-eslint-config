@@ -1,6 +1,6 @@
 {
   "name": "@snap-tech/eslint-config",
-  "version": "1.0.0-rc.1",
+  "version": "1.0.0-rc.2",
   "description": "Strict ESLint flat configuration and custom rules for TypeScript and Angular projects in snap-tech",
   "license": "MIT",
   "repository": {
